@@ -1,8 +1,9 @@
-"""GiftKitAutopost — Standalone official Telegram Bot API daily publisher."""
+"""GiftKitAutopost — Standalone official Telegram Bot API publisher with generator, photos & queue."""
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import random
@@ -23,6 +24,7 @@ IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
 TG_BOT_TOKEN = (os.getenv("TG_BOT_TOKEN") or "").strip()
 AUTOPOST_PASSWORD = (os.getenv("AUTOPOST_PASSWORD") or "giftkit2026").strip()
 WEBAPP_URL = (os.getenv("WEBAPP_URL") or "").strip().rstrip("/")
+GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
 KV_REST_API_URL = (os.getenv("KV_REST_API_URL") or os.getenv("UPSTASH_REDIS_REST_URL") or "").strip().rstrip("/")
 KV_REST_API_TOKEN = (os.getenv("KV_REST_API_TOKEN") or os.getenv("UPSTASH_REDIS_REST_TOKEN") or "").strip()
 
@@ -34,13 +36,57 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "send_hour_kyiv": 12,
     "chats": [],
     "posts": [
-        "Моніторинг флорів, монохромів та рідкісних моделей Telegram Gifts у реальному часі: @GiftKit_bot",
-        "Перевіряйте реальну ціну (Fair Value), історію продажів та двійників 1:1 перед покупкою подарунка: @GiftKit_bot",
+        "Зробив безкоштовний інструмент для перевірки флорів, монохромів і реальної ціни Telegram Gifts: @GiftKit_bot. Хто торгує подарунками — можете зацінити.",
+        "Перевіряйте Fair Value, історію продажів і двійників 1:1 перед покупкою подарунка в @GiftKit_bot, щоб не переплачувати за звичайні моделі.",
     ],
     "last_sent_date": "",
     "last_post_index": -1,
     "last_run_log": [],
 }
+
+# Short (1-3 sentence) Ukrainian NFT / GiftKit post pools by topic
+POST_TEMPLATES: dict[str, list[str]] = {
+    "announce": [
+        "Зробив безкоштовний сервіс @GiftKit_bot для аналізу Telegram Gifts. Показує реальний флор моделей, монохроми, двійників 1:1 та історію продажів.",
+        "Якщо шукаєте подарунки під фліп без зайвих таблиць — потестіть @GiftKit_bot. Там безкоштовний сканер по маркетах, оцінка Fair Value і фільтр по всіх фонах.",
+        "Оновили @GiftKit_bot: додали пошук по всіх колекціях, перевірку переплати до флора моделі та розрахунок окупності оренди. Користуйтесь безкоштовно.",
+        "Зібрав в одному міні-застосунку @GiftKit_bot сканер лотів, аналітику крафтів і пошук однакових по вигляду NFT. Заходьте глянути, доступ відкритий для всіх.",
+        "Хто активно крутить Telegram-подарунки — зацініть @GiftKit_bot. Швидко рахує чистий профіт після комісій і одразу показує, за скільки реально продається модель.",
+    ],
+    "find": [
+        "Тільки що глянув цей подарунок через @GiftKit_bot — цікаво виглядає по флору моделі. Як думаєте, варто брати під фліп чи краще пропустити?",
+        "Натрапив на такий лот у сканері @GiftKit_bot, по оцінці виходить непоганий запас до Fair Value. Хтось уже брав цю колекцію останнім часом?",
+        "Зацініть варіант, який випав у @GiftKit_bot — фон і модель лягли максимально чисто. Скільки б дали за такий на перепродажі?",
+        "Перевірив цей екземпляр у @GiftKit_bot: по рідкості йде вище середнього, а ціна майже по флору колекції. Брали б у портфель на пару тижнів?",
+    ],
+    "analytics": [
+        "Помітив по аналітиці в @GiftKit_bot, що монохроми біля флора зараз забирають найшвидше. Головне не переплачувати більше 15% до флора самої моделі.",
+        "Перед покупкою рідкісного фону завжди звіряйте останні 3-5 продажів у @GiftKit_bot. Стакан часто завищений, а реальні угоди проходять помітно нижче.",
+        "Короткий лайфхак по фліпу: у @GiftKit_bot можна відкрити вкладку двійників 1:1 і одразу побачити, за скільки стоять точно такі самі по кольору подарунки.",
+        "Якщо берете подарунки під здачу в оренду, чекайте окупність у @GiftKit_bot — там одразу видно середню ставку за добу і за скільки днів вийдете в плюс.",
+    ],
+    "discuss": [
+        "Які колекції Telegram Gifts зараз найліквідніші на вашу думку? Сам відстежую об'єми та продажі за 24г у @GiftKit_bot, цікаво порівняти з вашим досвідом.",
+        "На чому зараз простіше робити оборот — на дешевих монохромах до 15 TON чи на рідкісних моделях? Зазвичай фільтрую обидва варіанти в @GiftKit_bot.",
+        "Хто як оцінює переплату за красиві номери? У @GiftKit_bot залишив фільтр тільки на послідовні й солідні цифри типу 777 або 12345, бо решта довго висить.",
+    ],
+}
+
+VARIATION_OPENERS = [
+    "",
+    "До речі, ",
+    "Коротко по темі: ",
+    "Хто ще не бачив — ",
+    "З особистого досвіду: ",
+]
+
+VARIATION_ENDINGS = [
+    "",
+    " Як вам такий варіант?",
+    " Напишіть, що думаєте.",
+    " Може комусь стане в пригоді.",
+]
+
 
 async def _send_start_menu(chat_id: int | str) -> None:
     token = (os.getenv("TG_BOT_TOKEN") or TG_BOT_TOKEN).strip()
@@ -49,24 +95,15 @@ async def _send_start_menu(chat_id: int | str) -> None:
     url = (os.getenv("WEBAPP_URL") or WEBAPP_URL).strip().rstrip("/")
     text = (
         "<b>Панель керування постами GiftKit</b>\n\n"
-        "Тут можна налаштувати ваші канали/чати, варіації постів і щоденний розклад публікацій."
+        "Генератор коротких постів, завантаження фото, вибір ваших каналів/чатів і публікація через Bot API."
     )
-    payload: dict[str, Any] = {
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": "HTML",
-    }
+    payload: dict[str, Any] = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
     if url.startswith("https://"):
         payload["reply_markup"] = {
-            "inline_keyboard": [
-                [{"text": "Відкрити програму", "web_app": {"url": url}}]
-            ]
+            "inline_keyboard": [[{"text": "Відкрити програму", "web_app": {"url": url}}]]
         }
     else:
-        payload["text"] = (
-            text + "\n\nЛокальна панель: <code>http://127.0.0.1:8010</code>\n"
-            "<i>Щоб відкривати прямо в Telegram, задеплойте на Vercel і додайте WEBAPP_URL=https://...</i>"
-        )
+        payload["text"] = text + "\n\nЛокальна панель: <code>http://127.0.0.1:8010</code>"
     async with httpx.AsyncClient(timeout=8.0) as client:
         await client.post(f"https://api.telegram.org/bot{token}/sendMessage", json=payload)
 
@@ -111,7 +148,7 @@ async def _lifespan(_app: FastAPI):
             task.cancel()
 
 
-app = FastAPI(title="GiftKitAutopost", version="1.0.0", lifespan=_lifespan)
+app = FastAPI(title="GiftKitAutopost", version="2.0.0", lifespan=_lifespan)
 
 
 async def _kv_get(key: str) -> dict[str, Any] | None:
@@ -190,62 +227,98 @@ def _check_auth(request: Request, body_password: str | None = None) -> None:
         raise HTTPException(status_code=401, detail="Невірний пароль доступу")
 
 
-async def _publish_once(post_index: int | None = None) -> dict[str, Any]:
-    cfg = await load_config()
-    chats: list[str] = cfg.get("chats") or []
-    posts: list[str] = cfg.get("posts") or []
+async def _generate_short_post(topic: str, base_text: str = "", exclude: str = "") -> str:
+    """Generate a short (1-3 sentences) natural Ukrainian NFT/GiftKit post or light variation."""
+    key = (os.getenv("GEMINI_API_KEY") or GEMINI_API_KEY).strip()
+    if key:
+        prompt = (
+            f"Напиши короткий живий пост українською (строго 1–3 коротких речення, без емодзі, без хештегів) "
+            f"на тему Telegram Gifts / NFT та інструменту @GiftKit_bot. "
+            f"Категорія: {topic}. "
+            + (f"Зроби легку свіжу варіацію цього тексту (інші формулювання, той самий зміст): {base_text}" if base_text else "")
+        )
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                r = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={key}",
+                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                )
+                if r.status_code == 200:
+                    cands = r.json().get("candidates") or []
+                    if cands:
+                        txt = str(cands[0]["content"]["parts"][0].get("text") or "").strip()
+                        if txt and txt != exclude:
+                            return txt[:480]
+        except Exception:
+            pass
+
+    # Fast local variation engine (zero API latency, always fresh)
+    if base_text.strip():
+        opener = random.choice(VARIATION_OPENERS)
+        ending = random.choice(VARIATION_ENDINGS)
+        core = base_text.strip()
+        if opener and core[0].isupper() and not core.startswith(("NFT", "TON", "GiftKit", "@")):
+            core = core[0].lower() + core[1:]
+        candidate = f"{opener}{core}{ending}".strip()
+        if candidate != exclude:
+            return candidate
+
+    pool = POST_TEMPLATES.get(topic) or [p for lst in POST_TEMPLATES.values() for p in lst]
+    choices = [p for p in pool if p != exclude] or pool
+    return random.choice(choices)
+
+
+async def _send_to_single_chat(chat_id: str, text: str, photos: list[dict[str, str]]) -> dict[str, Any]:
+    """Send text or photos+caption to a single chat via official Telegram Bot API."""
     token = (os.getenv("TG_BOT_TOKEN") or TG_BOT_TOKEN).strip()
-
     if not token:
-        return {"ok": False, "error": "Додайте TG_BOT_TOKEN у .env або Vercel Environment Variables", "results": []}
-    if not chats:
-        return {"ok": False, "error": "Додайте хоча б один канал або чат", "results": []}
-    if not posts:
-        return {"ok": False, "error": "Додайте хоча б один варіант тексту поста", "results": []}
+        return {"chat": chat_id, "ok": False, "detail": "TG_BOT_TOKEN не налаштований"}
 
-    if post_index is not None and 0 <= post_index < len(posts):
-        chosen_idx = post_index
-    else:
-        last_idx = int(cfg.get("last_post_index", -1))
-        candidates = [i for i in range(len(posts)) if i != last_idx] if len(posts) > 1 else [0]
-        chosen_idx = random.choice(candidates)
-
-    text = posts[chosen_idx]
-    results: list[dict[str, Any]] = []
-    sent_ok = 0
-
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        for chat_id in chats:
-            try:
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        try:
+            if not photos:
                 resp = await client.post(
                     f"https://api.telegram.org/bot{token}/sendMessage",
                     json={"chat_id": chat_id, "text": text, "disable_web_page_preview": True},
                 )
-                data = resp.json() if resp.content else {}
-                if resp.status_code == 200 and data.get("ok"):
-                    sent_ok += 1
-                    results.append({"chat": chat_id, "ok": True, "detail": "Надіслано"})
-                else:
-                    results.append({"chat": chat_id, "ok": False, "detail": str(data.get("description") or f"HTTP {resp.status_code}")})
-            except Exception as exc:
-                results.append({"chat": chat_id, "ok": False, "detail": str(exc)})
+            elif len(photos) == 1:
+                raw_b64 = photos[0].get("data") or ""
+                if "," in raw_b64:
+                    raw_b64 = raw_b64.split(",", 1)[1]
+                img_bytes = base64.b64decode(raw_b64)
+                fname = photos[0].get("name") or "photo.jpg"
+                resp = await client.post(
+                    f"https://api.telegram.org/bot{token}/sendPhoto",
+                    data={"chat_id": chat_id, "caption": text[:1024]},
+                    files={"photo": (fname, img_bytes, "image/jpeg")},
+                )
+            else:
+                media = []
+                files = {}
+                for idx, ph in enumerate(photos[:10]):
+                    raw_b64 = ph.get("data") or ""
+                    if "," in raw_b64:
+                        raw_b64 = raw_b64.split(",", 1)[1]
+                    img_bytes = base64.b64decode(raw_b64)
+                    attach_name = f"photo_{idx}"
+                    fname = ph.get("name") or f"photo_{idx}.jpg"
+                    files[attach_name] = (fname, img_bytes, "image/jpeg")
+                    item: dict[str, Any] = {"type": "photo", "media": f"attach://{attach_name}"}
+                    if idx == 0 and text:
+                        item["caption"] = text[:1024]
+                    media.append(item)
+                resp = await client.post(
+                    f"https://api.telegram.org/bot{token}/sendMediaGroup",
+                    data={"chat_id": chat_id, "media": json.dumps(media, ensure_ascii=False)},
+                    files=files,
+                )
 
-    today_kyiv = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 2 * 3600))
-    cfg["last_sent_date"] = today_kyiv
-    cfg["last_post_index"] = chosen_idx
-    cfg["last_run_log"] = [
-        {
-            "ts": int(time.time()),
-            "date": today_kyiv,
-            "post_index": chosen_idx,
-            "sent_ok": sent_ok,
-            "total": len(chats),
-            "results": results,
-        },
-        *(cfg.get("last_run_log") or [])[:9],
-    ]
-    await save_config(cfg)
-    return {"ok": sent_ok > 0, "sent_ok": sent_ok, "total": len(chats), "post_index": chosen_idx, "results": results, "config": cfg}
+            data = resp.json() if resp.content else {}
+            if resp.status_code == 200 and data.get("ok"):
+                return {"chat": chat_id, "ok": True, "detail": "Надіслано"}
+            return {"chat": chat_id, "ok": False, "detail": str(data.get("description") or f"HTTP {resp.status_code}")}
+        except Exception as exc:
+            return {"chat": chat_id, "ok": False, "detail": str(exc)}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -285,27 +358,44 @@ async def api_save_config(request: Request) -> dict[str, Any]:
     return {"ok": True, "config": await save_config(cfg)}
 
 
-@app.post("/api/send-now")
-async def api_send_now(request: Request) -> dict[str, Any]:
+@app.post("/api/generate-post")
+async def api_generate_post(request: Request) -> dict[str, Any]:
     _check_auth(request)
     body = await request.json() if await request.body() else {}
-    idx = body.get("post_index") if isinstance(body, dict) else None
-    return await _publish_once(post_index=int(idx) if idx is not None else None)
+    topic = str(body.get("topic") or "announce").strip()
+    base_text = str(body.get("base_text") or "").strip()
+    exclude = str(body.get("exclude") or "").strip()
+    text = await _generate_short_post(topic=topic, base_text=base_text, exclude=exclude)
+    return {"ok": True, "text": text}
 
 
-@app.api_route("/api/cron/tick", methods=["GET", "POST"])
-async def api_cron_tick() -> dict[str, Any]:
+@app.post("/api/send-one")
+async def api_send_one(request: Request) -> dict[str, Any]:
+    """Send one post (text + optional photos) to one selected chat, with optional light variation."""
+    _check_auth(request)
+    body = await request.json() if await request.body() else {}
+    chat_id = str(body.get("chat") or "").strip()
+    text = str(body.get("text") or "").strip()
+    photos = body.get("photos") if isinstance(body.get("photos"), list) else []
+    variate = bool(body.get("variate", False))
+    topic = str(body.get("topic") or "announce").strip()
+
+    if not chat_id:
+        raise HTTPException(status_code=400, detail="Не вказано чат")
+    if not text and not photos:
+        raise HTTPException(status_code=400, detail="Додайте текст або фото")
+
+    final_text = await _generate_short_post(topic=topic, base_text=text, exclude=text) if (variate and text) else text
+    res = await _send_to_single_chat(chat_id, final_text, photos)
+
     cfg = await load_config()
-    if not cfg.get("enabled") or not cfg.get("chats") or not cfg.get("posts"):
-        return {"ok": True, "ran": False, "reason": "disabled_or_empty"}
-    kyiv_now = time.gmtime(time.time() + 2 * 3600)
-    today_kyiv = time.strftime("%Y-%m-%d", kyiv_now)
-    if cfg.get("last_sent_date") == today_kyiv:
-        return {"ok": True, "ran": False, "reason": "already_sent_today"}
-    if kyiv_now.tm_hour < int(cfg.get("send_hour_kyiv", 12)):
-        return {"ok": True, "ran": False, "reason": "before_scheduled_hour"}
-    res = await _publish_once()
-    return {"ok": True, "ran": True, "result": res}
+    today_kyiv = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 2 * 3600))
+    cfg["last_run_log"] = [
+        {"date": today_kyiv, "chat": chat_id, "ok": res["ok"], "detail": res["detail"], "preview": final_text[:60]},
+        *(cfg.get("last_run_log") or [])[:19],
+    ]
+    await save_config(cfg)
+    return {**res, "sent_text": final_text, "config": cfg}
 
 
 @app.post("/api/webhook")

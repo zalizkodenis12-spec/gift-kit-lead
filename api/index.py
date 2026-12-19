@@ -479,7 +479,7 @@ async def api_send_one(request: Request) -> dict[str, Any]:
     res = await _send_to_single_chat(chat_id, final_text, photos)
 
     cfg = await load_config()
-    if res.get("ok") and res.get("message_id") and reply_mode in {"react", "reply"}:
+    if res.get("ok") and res.get("message_id") and reply_mode in {"react", "reply", "mixed"}:
         tracked = cfg.get("tracked_posts") or {}
         if not isinstance(tracked, dict):
             tracked = {}
@@ -518,18 +518,27 @@ async def api_telegram_webhook(request: Request) -> dict[str, Any]:
         mode = tracked.get(replied_id) if isinstance(tracked, dict) else None
         token = (os.getenv("TG_BOT_TOKEN") or TG_BOT_TOKEN).strip()
         if mode and token:
+            action = random.choice(["react", "reply"]) if mode == "mixed" else mode
             async with httpx.AsyncClient(timeout=8.0) as client:
-                if mode == "react":
+                if action == "react":
+                    emoji = random.choice(["👍", "🔥"])
                     await client.post(
                         f"https://api.telegram.org/bot{token}/setMessageReaction",
-                        json={"chat_id": cid, "message_id": mid, "reaction": [{"type": "emoji", "emoji": "👍"}]},
+                        json={"chat_id": cid, "message_id": mid, "reaction": [{"type": "emoji", "emoji": emoji}]},
                     )
-                elif mode == "reply":
+                elif action == "reply":
                     reply_txt = random.choice(QUICK_REPLIES)
-                    await client.post(
+                    r_sent = await client.post(
                         f"https://api.telegram.org/bot{token}/sendMessage",
                         json={"chat_id": cid, "text": reply_txt, "reply_to_message_id": mid},
                     )
+                    # Track bot's own reply message_id too so follow-up replies are handled the same way
+                    if r_sent.status_code == 200:
+                        new_mid = (r_sent.json().get("result") or {}).get("message_id")
+                        if new_mid:
+                            tracked[str(new_mid)] = mode
+                            cfg["tracked_posts"] = tracked
+                            await save_config(cfg)
     return {"ok": True}
 
 

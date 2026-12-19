@@ -44,33 +44,43 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "last_run_log": [],
 }
 
-# Short (1-3 sentence) Ukrainian NFT / GiftKit post pools by topic
+# Natural, casual Ukrainian chat-style short templates (no stiff AI tone)
 POST_TEMPLATES: dict[str, list[str]] = {
     "announce": [
-        "Зробив безкоштовний сервіс @GiftKit_bot для аналізу Telegram Gifts. Показує реальний флор моделей, монохроми, двійників 1:1 та історію продажів.",
-        "Якщо шукаєте подарунки під фліп без зайвих таблиць — потестіть @GiftKit_bot. Там безкоштовний сканер по маркетах, оцінка Fair Value і фільтр по всіх фонах.",
-        "Оновили @GiftKit_bot: додали пошук по всіх колекціях, перевірку переплати до флора моделі та розрахунок окупності оренди. Користуйтесь безкоштовно.",
-        "Зібрав в одному міні-застосунку @GiftKit_bot сканер лотів, аналітику крафтів і пошук однакових по вигляду NFT. Заходьте глянути, доступ відкритий для всіх.",
-        "Хто активно крутить Telegram-подарунки — зацініть @GiftKit_bot. Швидко рахує чистий профіт після комісій і одразу показує, за скільки реально продається модель.",
+        "зробив безкоштовний чекер @GiftKit_bot шоб не гадати по флору і зразу бачити чистий плюс кому треба заходьте",
+        "якшо лінь вручну моніторити стакан гляньте @GiftKit_bot там і монохроми і двійники 1 в 1 показує безплатно",
+        "короче закинув у @GiftKit_bot фільтр по всіх фонах і оцінку переплати хто крутить гіфти зацініть",
+        "хто активно фліпає подарунки можете затестити @GiftKit_bot зробив для себе безкоштовно там норм флор моделей рахує",
     ],
     "find": [
-        "Тільки що глянув цей подарунок через @GiftKit_bot — цікаво виглядає по флору моделі. Як думаєте, варто брати під фліп чи краще пропустити?",
-        "Натрапив на такий лот у сканері @GiftKit_bot, по оцінці виходить непоганий запас до Fair Value. Хтось уже брав цю колекцію останнім часом?",
-        "Зацініть варіант, який випав у @GiftKit_bot — фон і модель лягли максимально чисто. Скільки б дали за такий на перепродажі?",
-        "Перевірив цей екземпляр у @GiftKit_bot: по рідкості йде вище середнього, а ціна майже по флору колекції. Брали б у портфель на пару тижнів?",
+        "та хз дивись по флору самої моделі якщо переплата більше 15 проц то довго висіти буде я в @GiftKit_bot зазвичай чекаю шоб не прогадать",
+        "якшо чисто під фліп то норм але комісію враховуй бо в мінус підеш глянь в @GiftKit_bot там сразу чистий плюс рахує",
+        "пацани хто шарить за цю колекцію бачив такий лот в @GiftKit_bot шо скажете брати під фліп чи скип",
+        "зацініть варіант чистий монохром біля флора випав хто брав такі недавно як швидко забирають",
+        "ну таке колекція прикольна но флор щас просяде через пару годин інфа сотка",
+        "оце топ моделька вже погнав чекать стакан поки не розібрали",
     ],
     "analytics": [
-        "Помітив по аналітиці в @GiftKit_bot, що монохроми біля флора зараз забирають найшвидше. Головне не переплачувати більше 15% до флора самої моделі.",
-        "Перед покупкою рідкісного фону завжди звіряйте останні 3-5 продажів у @GiftKit_bot. Стакан часто завищений, а реальні угоди проходять помітно нижче.",
-        "Короткий лайфхак по фліпу: у @GiftKit_bot можна відкрити вкладку двійників 1:1 і одразу побачити, за скільки стоять точно такі самі по кольору подарунки.",
-        "Якщо берете подарунки під здачу в оренду, чекайте окупність у @GiftKit_bot — там одразу видно середню ставку за добу і за скільки днів вийдете в плюс.",
+        "монохроми біля флора зараз забирають найшвидше головне не переплачувати більше 15 проц до флора самої моделі",
+        "перед покупкою рідкісного фону завжди звіряю останні продажі в @GiftKit_bot бо стакан часто завищений",
+        "якщо брати під оренду то краще чекать окупність в @GiftKit_bot шоб розуміти за скільки днів вийдеш в плюс",
+        "по двійникам 1 в 1 в @GiftKit_bot зразу видно чи є попит на такий колір чи буде тиждень висіти",
     ],
     "discuss": [
-        "Які колекції Telegram Gifts зараз найліквідніші на вашу думку? Сам відстежую об'єми та продажі за 24г у @GiftKit_bot, цікаво порівняти з вашим досвідом.",
-        "На чому зараз простіше робити оборот — на дешевих монохромах до 15 TON чи на рідкісних моделях? Зазвичай фільтрую обидва варіанти в @GiftKit_bot.",
-        "Хто як оцінює переплату за красиві номери? У @GiftKit_bot залишив фільтр тільки на послідовні й солідні цифри типу 777 або 12345, бо решта довго висить.",
+        "які колекції зараз найшвидше улітають на вашу думку бо по обємах бачу зовсім різну картину",
+        "на чому зараз простіше крутити банк на дешевих монохромах до 15 тон чи на рідкісних моделях",
+        "хто як дивиться на переплату за красиві номери типу 777 або 12345 реально швидко забирають чи довго стоять",
     ],
 }
+
+QUICK_REPLIES: list[str] = [
+    "та норм тема головне по флору моделі дивитись",
+    "згоден теж так думаю по стакану зараз саме воно",
+    "якщо без великої переплати то можна спокійно брати",
+    "та хз я б ще трохи почекав поки стакан заспокоїться",
+    "дякую за думку якраз теж на це дивився",
+    "ну да логічно комісія зараз сильно рішає",
+]
 
 VARIATION_OPENERS = [
     "",
@@ -315,7 +325,13 @@ async def _send_to_single_chat(chat_id: str, text: str, photos: list[dict[str, s
 
             data = resp.json() if resp.content else {}
             if resp.status_code == 200 and data.get("ok"):
-                return {"chat": chat_id, "ok": True, "detail": "Надіслано"}
+                result_obj = data.get("result")
+                msg_id = None
+                if isinstance(result_obj, dict):
+                    msg_id = result_obj.get("message_id")
+                elif isinstance(result_obj, list) and result_obj:
+                    msg_id = result_obj[0].get("message_id")
+                return {"chat": chat_id, "ok": True, "detail": "Надіслано", "message_id": msg_id}
             return {"chat": chat_id, "ok": False, "detail": str(data.get("description") or f"HTTP {resp.status_code}")}
         except Exception as exc:
             return {"chat": chat_id, "ok": False, "detail": str(exc)}
@@ -379,6 +395,7 @@ async def api_send_one(request: Request) -> dict[str, Any]:
     photos = body.get("photos") if isinstance(body.get("photos"), list) else []
     variate = bool(body.get("variate", False))
     topic = str(body.get("topic") or "announce").strip()
+    reply_mode = str(body.get("reply_mode") or "off").strip().lower()  # off | react | reply
 
     if not chat_id:
         raise HTTPException(status_code=400, detail="Не вказано чат")
@@ -389,6 +406,16 @@ async def api_send_one(request: Request) -> dict[str, Any]:
     res = await _send_to_single_chat(chat_id, final_text, photos)
 
     cfg = await load_config()
+    if res.get("ok") and res.get("message_id") and reply_mode in {"react", "reply"}:
+        tracked = cfg.get("tracked_posts") or {}
+        if not isinstance(tracked, dict):
+            tracked = {}
+        tracked[str(res["message_id"])] = reply_mode
+        # Keep latest 60 tracked post IDs
+        if len(tracked) > 60:
+            for old_k in list(tracked.keys())[:-60]:
+                tracked.pop(old_k, None)
+        cfg["tracked_posts"] = tracked
     today_kyiv = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 2 * 3600))
     cfg["last_run_log"] = [
         {"date": today_kyiv, "chat": chat_id, "ok": res["ok"], "detail": res["detail"], "preview": final_text[:60]},
@@ -404,8 +431,32 @@ async def api_telegram_webhook(request: Request) -> dict[str, Any]:
     msg = upd.get("message") or {}
     txt = str(msg.get("text") or "").strip()
     cid = (msg.get("chat") or {}).get("id")
+    mid = msg.get("message_id")
     if cid and txt.startswith("/start"):
         await _send_start_menu(cid)
+        return {"ok": True}
+
+    # Auto-react or short human reply ONLY when someone replies to our bot's tracked post
+    reply_to = msg.get("reply_to_message") or {}
+    replied_id = str(reply_to.get("message_id") or "")
+    if cid and mid and replied_id:
+        cfg = await load_config()
+        tracked = cfg.get("tracked_posts") or {}
+        mode = tracked.get(replied_id) if isinstance(tracked, dict) else None
+        token = (os.getenv("TG_BOT_TOKEN") or TG_BOT_TOKEN).strip()
+        if mode and token:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                if mode == "react":
+                    await client.post(
+                        f"https://api.telegram.org/bot{token}/setMessageReaction",
+                        json={"chat_id": cid, "message_id": mid, "reaction": [{"type": "emoji", "emoji": "👍"}]},
+                    )
+                elif mode == "reply":
+                    reply_txt = random.choice(QUICK_REPLIES)
+                    await client.post(
+                        f"https://api.telegram.org/bot{token}/sendMessage",
+                        json={"chat_id": cid, "text": reply_txt, "reply_to_message_id": mid},
+                    )
     return {"ok": True}
 
 

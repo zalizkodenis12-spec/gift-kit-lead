@@ -98,87 +98,86 @@
         <div id="noticeBox" class="notice hidden"></div>
 
         <!-- 1. Short Post Generator -->
-        <section class="card">
-          <div class="row">
-            <div>
-              <div class="title">Генератор короткого поста (до 3 речень)</div>
-              <div class="sub">Оберіть тему та тисніть «Оновити текст», поки не підійде варіант</div>
-            </div>
-            <button id="regenBtn" class="btn btn-soft" style="height:36px;">Оновити текст</button>
+        <section class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div class="title">Генератор короткого тексту</div>
+            <div class="sub">Оберіть тему та тисніть «Оновити текст», поки не підійде варіант</div>
           </div>
 
-          <div class="topics" id="topicsBar">
-            <button type="button" class="topic-btn active" data-topic="announce">Анонс GiftKit</button>
-            <button type="button" class="topic-btn" data-topic="find">Знахідка NFT</button>
+          <div class="topics" id="topicsBar" style="margin:0;">
+            <button type="button" class="topic-btn active" data-topic="find">Питання / Лот</button>
+            <button type="button" class="topic-btn" data-topic="announce">Анонс GiftKit</button>
             <button type="button" class="topic-btn" data-topic="analytics">Аналітика</button>
             <button type="button" class="topic-btn" data-topic="discuss">Обговорення</button>
           </div>
 
-          <textarea id="postTextarea" placeholder="Тут зʼявиться короткий текст поста — можна редагувати вручну..."></textarea>
+          <textarea id="postTextarea" placeholder="Тут зʼявиться короткий живий текст — можна редагувати вручну..."></textarea>
 
-          <div class="row" style="margin-top:10px;">
-            <label class="check-row">
-              <input id="variateCheck" type="checkbox" checked />
-              <span>Робити легку варіацію тексту для кожного наступного чату</span>
-            </label>
-          </div>
+          <button id="regenBtn" class="btn btn-primary" style="width:100%;">Оновити текст</button>
+
+          <label class="check-row">
+            <input id="variateCheck" type="checkbox" checked />
+            <span>Робити легку варіацію тексту для кожного наступного чату</span>
+          </label>
         </section>
 
         <!-- 2. Photos Upload -->
-        <section class="card">
-          <div class="row">
-            <div>
-              <div class="title">Фото до поста (<span id="photosCount">0</span>)</div>
-              <div class="sub">Опціонально: завантажте 1 або кілька скрінів чи фото NFT</div>
-            </div>
-            <label class="btn btn-soft" style="height:36px;cursor:pointer;">
-              <span>Завантажити файли</span>
-              <input id="photoInput" type="file" accept="image/*" multiple class="hidden" />
-            </label>
+        <section class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div class="title">Фото до поста (<span id="photosCount">0</span>)</div>
+            <div class="sub">Опціонально: завантажте 1 або кілька скрінів чи фото NFT</div>
           </div>
-          <div id="photosGrid" class="photos-grid"></div>
+          <label class="btn btn-primary" style="width:100%;cursor:pointer;">
+            <span>Завантажити фото</span>
+            <input id="photoInput" type="file" accept="image/*" multiple class="hidden" />
+          </label>
+          <div id="photosGrid" class="photos-grid" style="margin-top:0;"></div>
         </section>
 
         <!-- 3. Expandable Chat Selector with Checkboxes -->
-        <section class="card">
-          <div class="row">
-            <div>
-              <div class="title">Ваші канали та чати</div>
-              <div class="sub">Додайте @GiftKit_app у свій канал/чат із правом публікації та відмітьте галочками</div>
-            </div>
-            <button id="toggleChatsDrawerBtn" class="btn btn-soft" style="height:36px;">
-              Обрати чати (<span id="selectedCount">0</span>/<span id="totalChatsCount">0</span>)
-            </button>
+        <section class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div class="title">Ваші канали та чати</div>
+            <div class="sub">Додайте @GiftKit_app у свій канал/чат із правом публікації та відмітьте галочками</div>
           </div>
+          <button id="toggleChatsDrawerBtn" class="btn btn-primary" style="width:100%;">
+            Обрати чати (<span id="selectedCount">0</span>/<span id="totalChatsCount">0</span>)
+          </button>
 
-          <div id="chatsDrawer" class="drawer-box hidden">
+          <div id="chatsDrawer" class="drawer-box hidden" style="margin-top:0;">
             <div class="row-in">
               <input id="newChatInput" type="text" placeholder="@my_channel або -1001234567890" />
               <button id="addChatBtn" class="btn btn-primary" style="flex-shrink:0;">Додати</button>
             </div>
-            <div class="row" style="padding:2px 0;">
-              <button id="selectAllBtn" type="button" class="btn btn-ghost" style="height:30px;padding:0 10px;font-size:11px;">Обрати всі</button>
-              <button id="unselectAllBtn" type="button" class="btn btn-ghost" style="height:30px;padding:0 10px;font-size:11px;">Зняти всі</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
+              <button id="selectAllBtn" type="button" class="btn btn-soft" style="width:100%;height:34px;font-size:11.5px;">Обрати всі</button>
+              <button id="unselectAllBtn" type="button" class="btn btn-ghost" style="width:100%;height:34px;font-size:11.5px;">Зняти всі</button>
             </div>
             <div id="chatsChecklist" style="display:flex;flex-direction:column;gap:6px;"></div>
           </div>
         </section>
 
-        <!-- 4. Launch Queue (Anytime, 3-min interval between chats) -->
-        <section class="card">
-          <div class="row">
-            <div>
-              <div class="title">Запуск публікації</div>
-              <div class="sub">Можна запускати будь-коли та скільки завгодно разів</div>
-            </div>
-            <select id="delaySelect" style="width:190px;">
-              <option value="180" selected>Інтервал: 3 хвилини</option>
-              <option value="60">Інтервал: 1 хвилина</option>
-              <option value="0">Без затримки (одразу)</option>
-            </select>
+        <!-- 4. Launch Queue (Anytime, 3/5-min interval + Auto-Reply Mode) -->
+        <section class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div class="title">Запуск публікації</div>
+            <div class="sub">Можна запускати будь-коли та скільки завгодно разів</div>
           </div>
 
-          <div id="queueBox" class="progress-box hidden" style="margin-top:12px;">
+          <select id="delaySelect" style="width:100%;">
+            <option value="180" selected>Інтервал між чатами: 3 хвилини</option>
+            <option value="300">Інтервал між чатами: 5 хвилин</option>
+            <option value="60">Інтервал між чатами: 1 хвилина</option>
+            <option value="0">Без затримки (одразу)</option>
+          </select>
+
+          <select id="replyModeSelect" style="width:100%;">
+            <option value="off" selected>Відповіді під постом: нічого не робити</option>
+            <option value="react">Відповіді під постом: ставити швидку реакцію</option>
+            <option value="reply">Відповіді під постом: коротка жива відповідь (без згадки бота)</option>
+          </select>
+
+          <div id="queueBox" class="progress-box hidden">
             <div class="row">
               <strong id="queueStatus" style="font-size:12.5px;color:var(--blue-dark);">Підготовка...</strong>
               <button id="stopQueueBtn" class="btn btn-ghost" style="height:30px;padding:0 12px;font-size:11px;">Зупинити</button>
@@ -186,11 +185,9 @@
             <div id="queueCountdown" class="sub" style="color:var(--text);"></div>
           </div>
 
-          <div class="divider">
-            <button id="launchBtn" class="btn btn-primary" style="width:100%;height:44px;font-size:13.5px;">
-              Запустити публікацію по обраних чатах
-            </button>
-          </div>
+          <button id="launchBtn" class="btn btn-primary" style="width:100%;height:44px;font-size:13.5px;">
+            Запустити публікацію по обраних чатах
+          </button>
         </section>
 
         <!-- 5. Recent Logs -->
@@ -212,7 +209,7 @@
       const KEY = 'gk_autopost_pwd';
       let pwd = localStorage.getItem(KEY) || '';
       let cfg = null;
-      let activeTopic = 'announce';
+      let activeTopic = 'find';
       let selectedChats = new Set();
       let uploadedPhotos = []; // [{name, data}]
       let queueAbort = false;
@@ -359,6 +356,7 @@
 
         const delaySec = Number($('delaySelect').value || 0);
         const variate = $('variateCheck').checked;
+        const replyMode = $('replyModeSelect').value || 'off';
 
         queueRunning = true;
         queueAbort = false;
@@ -379,6 +377,7 @@
                 photos: uploadedPhotos,
                 variate: variate && i > 0,
                 topic: activeTopic,
+                reply_mode: replyMode,
               }),
             });
             if (res.ok) okCount += 1;

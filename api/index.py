@@ -420,7 +420,7 @@ async def _fetch_public_channel_posts(username: str, limit: int = 5) -> list[dic
                     {
                         "id": post_ref,
                         "channel": f"@{clean}",
-                        "url": f"https://t.me/{post_ref}",
+                        "url": f"https://t.me/{post_ref}?comment=1",
                         "text": clean_txt[:360],
                         "date": dt_str,
                     }

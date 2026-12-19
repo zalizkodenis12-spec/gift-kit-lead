@@ -527,6 +527,7 @@ async def api_cron_tick() -> dict[str, Any]:
         if not chats:
             continue
 
+        action_type = str(t.get("action_type") or "post").strip().lower()  # post | reply_msg
         topic = str(t.get("topic") or "find").strip()
         custom_text = str(t.get("text") or "").strip()
         reply_mode = str(t.get("reply_mode") or "mixed").strip().lower()
@@ -535,34 +536,79 @@ async def api_cron_tick() -> dict[str, Any]:
             tracked = {}
 
         sent_ok = 0
-        prev_txt = ""
-        for idx, ch in enumerate(chats[:20]):
-            post_txt = await _generate_short_post(
-                topic=topic,
-                base_text=custom_text if (custom_text and idx > 0) else "",
-                exclude=prev_txt or custom_text,
-            ) if (idx > 0 or not custom_text) else custom_text
-            prev_txt = post_txt
-            res = await _send_to_single_chat(str(ch), post_txt, [])
-            if res.get("ok"):
-                sent_ok += 1
-                if res.get("message_id") and reply_mode in {"react", "reply", "mixed"}:
-                    tracked[str(res["message_id"])] = reply_mode
-            cfg["last_run_log"] = [
-                {
-                    "date": f"{today_kyiv} {now_hhmm}",
-                    "chat": f"[Таймер {target_hhmm}] {ch}",
-                    "ok": res.get("ok", False),
-                    "detail": res.get("detail", ""),
-                    "preview": post_txt[:60],
-                },
-                *(cfg.get("last_run_log") or [])[:19],
+        if action_type == "reply_msg":
+            # Reply to a random recent unanswered message inside user's bot-connected chats
+            recent_msgs: list[dict[str, Any]] = cfg.get("recent_chat_messages") or []
+            replied_ids: set[str] = set(str(x) for x in (cfg.get("replied_msg_ids") or []))
+            candidates = [
+                m for m in recent_msgs
+                if isinstance(m, dict)
+                and m.get("chat_id")
+                and m.get("message_id")
+                and str(m.get("message_id")) not in replied_ids
             ]
+            if candidates:
+                picked = random.choice(candidates)
+                reply_txt = await _generate_short_post(topic=topic, base_text=custom_text, exclude="")
+                token = (os.getenv("TG_BOT_TOKEN") or TG_BOT_TOKEN).strip()
+                if token:
+                    async with httpx.AsyncClient(timeout=12.0) as client:
+                        r = await client.post(
+                            f"https://api.telegram.org/bot{token}/sendMessage",
+                            json={
+                                "chat_id": picked["chat_id"],
+                                "text": reply_txt,
+                                "reply_to_message_id": int(picked["message_id"]),
+                            },
+                        )
+                        data = r.json() if r.content else {}
+                        ok = r.status_code == 200 and bool(data.get("ok"))
+                        if ok:
+                            sent_ok = 1
+                            replied_ids.add(str(picked["message_id"]))
+                            cfg["replied_msg_ids"] = list(replied_ids)[-100:]
+                            new_mid = (data.get("result") or {}).get("message_id")
+                            if new_mid and reply_mode in {"react", "reply", "mixed"}:
+                                tracked[str(new_mid)] = reply_mode
+                        cfg["last_run_log"] = [
+                            {
+                                "date": f"{today_kyiv} {now_hhmm}",
+                                "chat": f"[Таймер-відповідь {target_hhmm}] {picked.get('chat_title', '')}",
+                                "ok": ok,
+                                "detail": "Надіслано" if ok else str(data.get("description") or f"HTTP {r.status_code}"),
+                                "preview": reply_txt[:60],
+                            },
+                            *(cfg.get("last_run_log") or [])[:19],
+                        ]
+        else:
+            prev_txt = ""
+            for idx, ch in enumerate(chats[:20]):
+                post_txt = await _generate_short_post(
+                    topic=topic,
+                    base_text=custom_text if (custom_text and idx > 0) else "",
+                    exclude=prev_txt or custom_text,
+                ) if (idx > 0 or not custom_text) else custom_text
+                prev_txt = post_txt
+                res = await _send_to_single_chat(str(ch), post_txt, [])
+                if res.get("ok"):
+                    sent_ok += 1
+                    if res.get("message_id") and reply_mode in {"react", "reply", "mixed"}:
+                        tracked[str(res["message_id"])] = reply_mode
+                cfg["last_run_log"] = [
+                    {
+                        "date": f"{today_kyiv} {now_hhmm}",
+                        "chat": f"[Таймер {target_hhmm}] {ch}",
+                        "ok": res.get("ok", False),
+                        "detail": res.get("detail", ""),
+                        "preview": post_txt[:60],
+                    },
+                    *(cfg.get("last_run_log") or [])[:19],
+                ]
 
         t["last_sent_date"] = today_kyiv
         cfg["tracked_posts"] = tracked
         changed = True
-        ran_timers.append({"id": t.get("id"), "time": target_hhmm, "sent_ok": sent_ok, "total": len(chats)})
+        ran_timers.append({"id": t.get("id"), "time": target_hhmm, "type": action_type, "sent_ok": sent_ok, "total": 1 if action_type == "reply_msg" else len(chats)})
 
     if changed:
         await save_config(cfg)

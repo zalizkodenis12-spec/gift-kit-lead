@@ -206,6 +206,11 @@
             <div class="sub">Спрацьовують самі щодня у вказаний час (Київ) по обраних чатах і темі, навіть коли телефон вимкнений</div>
           </div>
 
+          <select id="timerActionSelect" style="width:100%;">
+            <option value="post" selected>Дія таймера: публікувати пост у вибрані чати</option>
+            <option value="reply_msg">Дія таймера: відповісти на випадкове повідомлення у ваших чатах</option>
+          </select>
+
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
             <input id="timerTimeInput" type="time" value="12:00" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;color:var(--text);" />
             <button id="addTimerBtn" type="button" class="btn btn-primary" style="width:100%;">Додати таймер</button>
@@ -384,7 +389,7 @@
           row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';
           row.innerHTML = `
             <div style="min-width:0;flex:1;">
-              <div style="font-size:13px;font-weight:800;color:var(--text);">${t.time_kyiv} · ${(t.chats || []).length} чатів</div>
+              <div style="font-size:13px;font-weight:800;color:var(--text);">${t.time_kyiv} · ${t.action_type === 'reply_msg' ? 'Відповідь у чаті' : `${(t.chats || []).length} чатів`}</div>
               <div class="sub">${t.topic || 'find'} · ${t.reply_mode || 'mixed'}${t.last_sent_date ? ` · ост. ${t.last_sent_date}` : ''}</div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -673,7 +678,8 @@
       $('addTimerBtn').onclick = async () => {
         const timeVal = ($('timerTimeInput').value || '12:00').trim();
         const targets = (cfg.chats || []).filter((c) => selectedChats.has(c));
-        if (targets.length === 0) {
+        const actionType = ($('timerActionSelect').value || 'post').trim();
+        if (actionType === 'post' && targets.length === 0) {
           notify('Спочатку оберіть галочками хоча б один чат');
           return;
         }
@@ -681,6 +687,7 @@
           id: 'tm_' + Date.now(),
           enabled: true,
           time_kyiv: timeVal,
+          action_type: actionType,
           chats: targets,
           topic: activeTopic,
           text: $('postTextarea').value.trim(),

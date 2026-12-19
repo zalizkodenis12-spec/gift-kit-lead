@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import html as _html
 import json
 import os
 import random
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,6 +37,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "enabled": False,
     "send_hour_kyiv": 12,
     "chats": [],
+    "watch_channels": [],
     "posts": [
         "Зробив безкоштовний інструмент для перевірки флорів, монохромів і реальної ціни Telegram Gifts: @GiftKit_bot. Хто торгує подарунками — можете зацінити.",
         "Перевіряйте Fair Value, історію продажів і двійників 1:1 перед покупкою подарунка в @GiftKit_bot, щоб не переплачувати за звичайні моделі.",
@@ -369,9 +372,79 @@ async def api_save_config(request: Request) -> dict[str, Any]:
         cfg["send_hour_kyiv"] = max(0, min(23, int(body["send_hour_kyiv"])))
     if "chats" in body and isinstance(body["chats"], list):
         cfg["chats"] = list(dict.fromkeys(str(c).strip() for c in body["chats"] if str(c).strip()))[:50]
+    if "watch_channels" in body and isinstance(body["watch_channels"], list):
+        cfg["watch_channels"] = list(
+            dict.fromkeys(str(c).strip().lstrip("@").replace("https://t.me/", "").strip("/") for c in body["watch_channels"] if str(c).strip())
+        )[:30]
     if "posts" in body and isinstance(body["posts"], list):
         cfg["posts"] = [str(p).strip() for p in body["posts"] if str(p).strip()][:20]
     return {"ok": True, "config": await save_config(cfg)}
+
+
+async def _fetch_public_channel_posts(username: str, limit: int = 5) -> list[dict[str, Any]]:
+    """Read latest public posts from https://t.me/s/{username} (read-only public web preview)."""
+    clean = username.strip().lstrip("@").replace("https://t.me/", "").strip("/")
+    if not clean:
+        return []
+    posts: list[dict[str, Any]] = []
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            r = await client.get(
+                f"https://t.me/s/{clean}",
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+            )
+            if r.status_code != 200:
+                return []
+            page = r.text
+            # Extract each message block with data-post="channel/123"
+            blocks = re.findall(
+                r'data-post="([^"]+/\d+)"(.*?)(?=data-post="|$)',
+                page,
+                flags=re.S,
+            )
+            for post_ref, block in blocks[-limit:]:
+                txt_m = re.search(
+                    r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',
+                    block,
+                    flags=re.S,
+                )
+                if not txt_m:
+                    continue
+                raw_txt = re.sub(r"<br\s*/?>", "\n", txt_m.group(1))
+                clean_txt = _html.unescape(re.sub(r"<[^>]+>", "", raw_txt)).strip()
+                if not clean_txt:
+                    continue
+                time_m = re.search(r'datetime="([^"]+)"', block)
+                dt_str = time_m.group(1)[:16].replace("T", " ") if time_m else ""
+                posts.append(
+                    {
+                        "id": post_ref,
+                        "channel": f"@{clean}",
+                        "url": f"https://t.me/{post_ref}",
+                        "text": clean_txt[:360],
+                        "date": dt_str,
+                    }
+                )
+    except Exception:
+        return []
+    posts.reverse()
+    return posts
+
+
+@app.get("/api/watch-feed")
+async def api_watch_feed(request: Request) -> dict[str, Any]:
+    """Fetch latest public posts from user's watched channels for manual review & reply."""
+    _check_auth(request)
+    cfg = await load_config()
+    channels: list[str] = cfg.get("watch_channels") or []
+    if not channels:
+        return {"ok": True, "items": []}
+    batches = await asyncio.gather(*[_fetch_public_channel_posts(ch, limit=4) for ch in channels[:15]])
+    merged: list[dict[str, Any]] = []
+    for b in batches:
+        merged.extend(b)
+    merged.sort(key=lambda x: x.get("date") or "", reverse=True)
+    return {"ok": True, "items": merged[:30]}
 
 
 @app.post("/api/generate-post")

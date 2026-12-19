@@ -97,6 +97,14 @@
       <main>
         <div id="noticeBox" class="notice hidden"></div>
 
+        <!-- Top 50/50 Tab Switcher -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#fff;border:1px solid var(--border);border-radius:16px;padding:4px;">
+          <button id="tabPublishBtn" type="button" class="btn btn-primary" style="width:100%;height:38px;">Публікація</button>
+          <button id="tabFeedBtn" type="button" class="btn btn-ghost" style="width:100%;height:38px;border:none;background:transparent;">Пости для відповіді</button>
+        </div>
+
+        <div id="publishTab" style="display:flex;flex-direction:column;gap:14px;">
+
         <!-- 1. Short Post Generator -->
         <section class="card" style="display:flex;flex-direction:column;gap:10px;">
           <div>
@@ -195,6 +203,25 @@
           <div class="title" style="margin-bottom:8px;">Журнал останніх відправок</div>
           <div id="logList"></div>
         </section>
+        </div>
+
+        <!-- TAB 2: PUBLIC CHANNEL FEED FOR MANUAL REPLIES -->
+        <div id="feedTab" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+          <section class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div class="title">Канали для моніторингу (<span id="watchCount">0</span>)</div>
+              <div class="sub">Додайте публічні канали (@username) — програма підтягне свіжі пости, а відповідаєте ви самі вручну</div>
+            </div>
+            <div class="row-in">
+              <input id="newWatchInput" type="text" placeholder="@portals_news або @ton_gifts_channel" />
+              <button id="addWatchBtn" class="btn btn-primary" style="flex-shrink:0;">Додати</button>
+            </div>
+            <div id="watchList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+            <button id="refreshFeedBtn" class="btn btn-primary" style="width:100%;">Оновити стрічку постів</button>
+          </section>
+
+          <div id="feedCards" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
       </main>
     </div>
 
@@ -320,11 +347,83 @@
           $('authView').classList.add('hidden');
           $('appView').classList.remove('hidden');
           renderChats();
+          renderWatchChannels();
           renderLogs();
           if (!$('postTextarea').value.trim()) await generateText();
         } catch {
           localStorage.removeItem(KEY);
           $('authErr').classList.remove('hidden');
+        }
+      }
+
+      function renderWatchChannels() {
+        const list = (cfg && cfg.watch_channels) || [];
+        $('watchCount').textContent = list.length;
+        $('watchList').innerHTML = '';
+        list.forEach((ch) => {
+          const el = document.createElement('span');
+          el.style.cssText = 'background:var(--blue-soft);border:1px solid var(--blue-border);color:var(--blue-dark);padding:5px 10px;border-radius:10px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px;';
+          el.innerHTML = `<span>@${ch}</span><button type="button" style="background:none;border:none;color:var(--muted);font-weight:800;cursor:pointer;">x</button>`;
+          el.querySelector('button').onclick = async () => {
+            await saveConfig({ ...cfg, watch_channels: list.filter((x) => x !== ch) });
+            renderWatchChannels();
+          };
+          $('watchList').appendChild(el);
+        });
+      }
+
+      async function loadWatchFeed() {
+        $('refreshFeedBtn').disabled = true;
+        $('refreshFeedBtn').textContent = 'Завантаження постів...';
+        try {
+          const data = await api('/api/watch-feed');
+          const items = data.items || [];
+          const box = $('feedCards');
+          box.innerHTML = '';
+          if (items.length === 0) {
+            box.innerHTML = '<div class="card sub" style="text-align:center;">Додайте хоча б один публічний канал і натисніть «Оновити стрічку постів»</div>';
+            return;
+          }
+          items.forEach((it) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
+            card.innerHTML = `
+              <div class="row">
+                <strong style="font-size:12.5px;color:var(--blue-dark);">${it.channel}</strong>
+                <span class="sub">${it.date || ''}</span>
+              </div>
+              <div class="post-text" style="font-size:12.5px;font-weight:600;white-space:pre-wrap;color:var(--text);"></div>
+              <div class="reply-draft hidden" style="background:var(--bg);border:1px solid var(--blue-border);border-radius:12px;padding:10px;font-size:12px;font-weight:600;"></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
+                <button type="button" class="btn btn-primary gen-reply-btn" style="width:100%;height:36px;font-size:11.5px;">Дати відповідь (текст)</button>
+                <a href="${it.url}" target="_blank" rel="noopener" class="btn btn-soft" style="width:100%;height:36px;font-size:11.5px;text-decoration:none;">Перейти до поста</a>
+              </div>
+            `;
+            card.querySelector('.post-text').textContent = it.text;
+            const draftEl = card.querySelector('.reply-draft');
+            const genBtn = card.querySelector('.gen-reply-btn');
+            genBtn.onclick = async () => {
+              genBtn.disabled = true;
+              try {
+                const r = await api('/api/generate-post', {
+                  method: 'POST',
+                  body: JSON.stringify({ topic: 'find', exclude: draftEl.textContent || '' }),
+                });
+                if (r.text) {
+                  draftEl.textContent = r.text;
+                  draftEl.classList.remove('hidden');
+                  try { await navigator.clipboard.writeText(r.text); notify('Відповідь скопійовано — тисніть «Перейти до поста» і вставляйте'); } catch {}
+                }
+              } finally {
+                genBtn.disabled = false;
+              }
+            };
+            box.appendChild(card);
+          });
+        } finally {
+          $('refreshFeedBtn').disabled = false;
+          $('refreshFeedBtn').textContent = 'Оновити стрічку постів';
         }
       }
 
@@ -398,6 +497,31 @@
       // Wire events
       $('loginForm').onsubmit = (e) => { e.preventDefault(); pwd = $('pwdInput').value.trim(); $('authErr').classList.add('hidden'); load(); };
       $('logoutBtn').onclick = () => { localStorage.removeItem(KEY); location.reload(); };
+      $('tabPublishBtn').onclick = () => {
+        $('publishTab').classList.remove('hidden');
+        $('feedTab').classList.add('hidden');
+        $('tabPublishBtn').className = 'btn btn-primary';
+        $('tabFeedBtn').className = 'btn btn-ghost';
+        $('tabFeedBtn').style.border = 'none';
+        $('tabFeedBtn').style.background = 'transparent';
+      };
+      $('tabFeedBtn').onclick = () => {
+        $('publishTab').classList.add('hidden');
+        $('feedTab').classList.remove('hidden');
+        $('tabFeedBtn').className = 'btn btn-primary';
+        $('tabPublishBtn').className = 'btn btn-ghost';
+        $('tabPublishBtn').style.border = 'none';
+        $('tabPublishBtn').style.background = 'transparent';
+        if ((cfg.watch_channels || []).length > 0 && !$('feedCards').children.length) loadWatchFeed();
+      };
+      $('addWatchBtn').onclick = async () => {
+        const v = $('newWatchInput').value.trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '').replace(/\/.*$/, '');
+        if (!v) return;
+        $('newWatchInput').value = '';
+        await saveConfig({ ...cfg, watch_channels: [...(cfg.watch_channels || []), v] });
+        renderWatchChannels();
+      };
+      $('refreshFeedBtn').onclick = loadWatchFeed;
       $('regenBtn').onclick = generateText;
       $('toggleChatsDrawerBtn').onclick = () => $('chatsDrawer').classList.toggle('hidden');
       $('selectAllBtn').onclick = () => { (cfg.chats || []).forEach((c) => selectedChats.add(c)); renderChats(); };

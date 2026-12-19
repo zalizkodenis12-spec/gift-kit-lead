@@ -195,8 +195,23 @@
           </div>
 
           <button id="launchBtn" class="btn btn-primary" style="width:100%;height:44px;font-size:13.5px;">
-            Запустити публікацію по обраних чатах
+            Запустити публікацію зараз
           </button>
+        </section>
+
+        <!-- 4.5. 24/7 Cloud Daily Timers (Independent of phone/laptop!) -->
+        <section class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div class="title">Щоденні таймери 24/7 (<span id="timersCount">0</span>)</div>
+            <div class="sub">Спрацьовують самі щодня у вказаний час (Київ) по обраних чатах і темі, навіть коли телефон вимкнений</div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
+            <input id="timerTimeInput" type="time" value="12:00" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;color:var(--text);" />
+            <button id="addTimerBtn" type="button" class="btn btn-primary" style="width:100%;">Додати таймер</button>
+          </div>
+
+          <div id="timersList" style="display:flex;flex-direction:column;gap:8px;"></div>
         </section>
 
         <!-- 5. Recent Logs -->
@@ -354,6 +369,43 @@
         renderLogs();
       }
 
+      function renderTimers() {
+        const timers = (cfg && cfg.timers) || [];
+        $('timersCount').textContent = timers.length;
+        const box = $('timersList');
+        box.innerHTML = '';
+        if (timers.length === 0) {
+          box.innerHTML = '<div class="sub" style="text-align:center;padding:6px;">Таймерів ще немає — оберіть час і натисніть «Додати таймер»</div>';
+          return;
+        }
+        timers.forEach((t, idx) => {
+          const row = document.createElement('div');
+          row.className = 'chat-item';
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';
+          row.innerHTML = `
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:13px;font-weight:800;color:var(--text);">${t.time_kyiv} · ${(t.chats || []).length} чатів</div>
+              <div class="sub">${t.topic || 'find'} · ${t.reply_mode || 'mixed'}${t.last_sent_date ? ` · ост. ${t.last_sent_date}` : ''}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" class="btn ${t.enabled ? 'btn-primary' : 'btn-ghost'} toggle-t-btn" style="height:30px;padding:0 10px;font-size:11px;">${t.enabled ? 'УВІМК' : 'ВИМК'}</button>
+              <button type="button" class="btn btn-ghost del-t-btn" style="height:30px;padding:0 10px;font-size:11px;">Видалити</button>
+            </div>
+          `;
+          row.querySelector('.toggle-t-btn').onclick = async () => {
+            const next = timers.map((x, i) => (i === idx ? { ...x, enabled: !x.enabled } : x));
+            await saveConfig({ ...cfg, timers: next });
+            renderTimers();
+          };
+          row.querySelector('.del-t-btn').onclick = async () => {
+            const next = timers.filter((_, i) => i !== idx);
+            await saveConfig({ ...cfg, timers: next });
+            renderTimers();
+          };
+          box.appendChild(row);
+        });
+      }
+
       async function load() {
         try {
           const data = await api('/api/config');
@@ -364,6 +416,7 @@
           $('appView').classList.remove('hidden');
           renderChats();
           renderWatchChannels();
+          renderTimers();
           renderLogs();
           if (!$('postTextarea').value.trim()) await generateText();
         } catch {
@@ -617,6 +670,27 @@
       $('unselectAllBtn').onclick = () => { selectedChats.clear(); renderChats(); };
       $('stopQueueBtn').onclick = () => { queueAbort = true; };
       $('launchBtn').onclick = launchQueue;
+      $('addTimerBtn').onclick = async () => {
+        const timeVal = ($('timerTimeInput').value || '12:00').trim();
+        const targets = (cfg.chats || []).filter((c) => selectedChats.has(c));
+        if (targets.length === 0) {
+          notify('Спочатку оберіть галочками хоча б один чат');
+          return;
+        }
+        const newTimer = {
+          id: 'tm_' + Date.now(),
+          enabled: true,
+          time_kyiv: timeVal,
+          chats: targets,
+          topic: activeTopic,
+          text: $('postTextarea').value.trim(),
+          reply_mode: $('replyModeSelect').value || 'mixed',
+          last_sent_date: '',
+        };
+        await saveConfig({ ...cfg, timers: [...(cfg.timers || []), newTimer] });
+        renderTimers();
+        notify(`Таймер на ${timeVal} (Київ) додано`);
+      };
 
       $('topicsBar').querySelectorAll('.topic-btn').forEach((btn) => {
         btn.onclick = () => {

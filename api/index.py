@@ -39,6 +39,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "chats": [],
     "watch_channels": [],
     "recent_chat_messages": [],
+    "timers": [],
     "posts": [
         "Зробив безкоштовний інструмент для перевірки флорів, монохромів і реальної ціни Telegram Gifts: @GiftKit_bot. Хто торгує подарунками — можете зацінити.",
         "Перевіряйте Fair Value, історію продажів і двійників 1:1 перед покупкою подарунка в @GiftKit_bot, щоб не переплачувати за звичайні моделі.",
@@ -373,6 +374,8 @@ async def api_save_config(request: Request) -> dict[str, Any]:
         cfg["send_hour_kyiv"] = max(0, min(23, int(body["send_hour_kyiv"])))
     if "chats" in body and isinstance(body["chats"], list):
         cfg["chats"] = list(dict.fromkeys(str(c).strip() for c in body["chats"] if str(c).strip()))[:50]
+    if "timers" in body and isinstance(body["timers"], list):
+        cfg["timers"] = body["timers"][:20]
     if "watch_channels" in body and isinstance(body["watch_channels"], list):
         cfg["watch_channels"] = list(
             dict.fromkeys(str(c).strip().lstrip("@").replace("https://t.me/", "").strip("/") for c in body["watch_channels"] if str(c).strip())
@@ -497,6 +500,74 @@ async def api_send_one(request: Request) -> dict[str, Any]:
     ]
     await save_config(cfg)
     return {**res, "sent_text": final_text, "config": cfg}
+
+
+@app.api_route("/api/cron/tick", methods=["GET", "POST"])
+async def api_cron_tick() -> dict[str, Any]:
+    """24/7 Cloud Timer Runner: executes any due daily timers independently of user's device."""
+    cfg = await load_config()
+    timers: list[dict[str, Any]] = cfg.get("timers") or []
+    kyiv_tm = time.gmtime(time.time() + 2 * 3600)
+    today_kyiv = time.strftime("%Y-%m-%d", kyiv_tm)
+    now_hhmm = f"{kyiv_tm.tm_hour:02d}:{kyiv_tm.tm_min:02d}"
+
+    ran_timers: list[dict[str, Any]] = []
+    changed = False
+
+    for t in timers:
+        if not isinstance(t, dict) or not t.get("enabled", True):
+            continue
+        target_hhmm = str(t.get("time_kyiv") or "12:00").strip()
+        if str(t.get("last_sent_date") or "") == today_kyiv:
+            continue
+        if now_hhmm < target_hhmm:
+            continue
+
+        chats = t.get("chats") or cfg.get("chats") or []
+        if not chats:
+            continue
+
+        topic = str(t.get("topic") or "find").strip()
+        custom_text = str(t.get("text") or "").strip()
+        reply_mode = str(t.get("reply_mode") or "mixed").strip().lower()
+        tracked = cfg.get("tracked_posts") or {}
+        if not isinstance(tracked, dict):
+            tracked = {}
+
+        sent_ok = 0
+        prev_txt = ""
+        for idx, ch in enumerate(chats[:20]):
+            post_txt = await _generate_short_post(
+                topic=topic,
+                base_text=custom_text if (custom_text and idx > 0) else "",
+                exclude=prev_txt or custom_text,
+            ) if (idx > 0 or not custom_text) else custom_text
+            prev_txt = post_txt
+            res = await _send_to_single_chat(str(ch), post_txt, [])
+            if res.get("ok"):
+                sent_ok += 1
+                if res.get("message_id") and reply_mode in {"react", "reply", "mixed"}:
+                    tracked[str(res["message_id"])] = reply_mode
+            cfg["last_run_log"] = [
+                {
+                    "date": f"{today_kyiv} {now_hhmm}",
+                    "chat": f"[Таймер {target_hhmm}] {ch}",
+                    "ok": res.get("ok", False),
+                    "detail": res.get("detail", ""),
+                    "preview": post_txt[:60],
+                },
+                *(cfg.get("last_run_log") or [])[:19],
+            ]
+
+        t["last_sent_date"] = today_kyiv
+        cfg["tracked_posts"] = tracked
+        changed = True
+        ran_timers.append({"id": t.get("id"), "time": target_hhmm, "sent_ok": sent_ok, "total": len(chats)})
+
+    if changed:
+        await save_config(cfg)
+
+    return {"ok": True, "kyiv_time": f"{today_kyiv} {now_hhmm}", "ran_timers": ran_timers}
 
 
 @app.post("/api/reply-chat-message")

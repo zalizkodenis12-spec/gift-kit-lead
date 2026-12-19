@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GiftKit Autopost — Генератор і публікація постів</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
       :root {
         --bg: #f4f7fb;
@@ -201,6 +202,13 @@
     </div>
 
     <script>
+      if (window.Telegram && window.Telegram.WebApp) {
+        try {
+          window.Telegram.WebApp.ready();
+          window.Telegram.WebApp.expand();
+          window.Telegram.WebApp.setHeaderColor && window.Telegram.WebApp.setHeaderColor('#FFFFFF');
+        } catch (e) {}
+      }
       const KEY = 'gk_autopost_pwd';
       let pwd = localStorage.getItem(KEY) || '';
       let cfg = null;

@@ -38,6 +38,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "send_hour_kyiv": 12,
     "chats": [],
     "watch_channels": [],
+    "recent_chat_messages": [],
     "posts": [
         "Зробив безкоштовний інструмент для перевірки флорів, монохромів і реальної ціни Telegram Gifts: @GiftKit_bot. Хто торгує подарунками — можете зацінити.",
         "Перевіряйте Fair Value, історію продажів і двійників 1:1 перед покупкою подарунка в @GiftKit_bot, щоб не переплачувати за звичайні моделі.",
@@ -498,18 +499,79 @@ async def api_send_one(request: Request) -> dict[str, Any]:
     return {**res, "sent_text": final_text, "config": cfg}
 
 
+@app.post("/api/reply-chat-message")
+async def api_reply_chat_message(request: Request) -> dict[str, Any]:
+    """Reply to a specific message in one of user's bot-connected chats and auto-track replies to it."""
+    _check_auth(request)
+    body = await request.json() if await request.body() else {}
+    chat_id = body.get("chat_id")
+    reply_to_id = body.get("message_id")
+    text = str(body.get("text") or "").strip()
+    reply_mode = str(body.get("reply_mode") or "mixed").strip().lower()
+    token = (os.getenv("TG_BOT_TOKEN") or TG_BOT_TOKEN).strip()
+    if not token or not chat_id or not reply_to_id or not text:
+        raise HTTPException(status_code=400, detail="Потрібні chat_id, message_id та текст")
+
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        r = await client.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat_id, "text": text, "reply_to_message_id": int(reply_to_id)},
+        )
+        data = r.json() if r.content else {}
+        if r.status_code != 200 or not data.get("ok"):
+            return {"ok": False, "detail": str(data.get("description") or f"HTTP {r.status_code}")}
+        sent_mid = (data.get("result") or {}).get("message_id")
+        cfg = await load_config()
+        if sent_mid and reply_mode in {"react", "reply", "mixed"}:
+            tracked = cfg.get("tracked_posts") or {}
+            if not isinstance(tracked, dict):
+                tracked = {}
+            tracked[str(sent_mid)] = reply_mode
+            cfg["tracked_posts"] = tracked
+            await save_config(cfg)
+        return {"ok": True, "message_id": sent_mid}
+
+
 @app.post("/api/webhook")
 async def api_telegram_webhook(request: Request) -> dict[str, Any]:
     upd = await request.json() if await request.body() else {}
     msg = upd.get("message") or {}
     txt = str(msg.get("text") or "").strip()
-    cid = (msg.get("chat") or {}).get("id")
+    chat_obj = msg.get("chat") or {}
+    cid = chat_obj.get("id")
     mid = msg.get("message_id")
     if cid and txt.startswith("/start"):
         await _send_start_menu(cid)
         return {"ok": True}
 
-    # Auto-react or short human reply ONLY when someone replies to our bot's tracked post
+    # Save incoming group/supergroup messages from user's bot-connected chats for "Повідомлення в чатах" tab
+    chat_type = str(chat_obj.get("type") or "")
+    sender = msg.get("from") or {}
+    if cid and mid and txt and chat_type in {"group", "supergroup"} and not sender.get("is_bot"):
+        cfg = await load_config()
+        recent = cfg.get("recent_chat_messages") or []
+        if not isinstance(recent, list):
+            recent = []
+        chat_title = str(chat_obj.get("title") or chat_obj.get("username") or cid)
+        chat_user = str(chat_obj.get("username") or "")
+        author = str(sender.get("username") or sender.get("first_name") or "Учасник")
+        msg_url = f"https://t.me/{chat_user}/{mid}" if chat_user else ""
+        recent.insert(
+            0,
+            {
+                "chat_id": cid,
+                "chat_title": chat_title,
+                "message_id": mid,
+                "author": f"@{author}" if sender.get("username") else author,
+                "text": txt[:320],
+                "date": time.strftime("%H:%M", time.gmtime(time.time() + 2 * 3600)),
+                "url": msg_url,
+            },
+        )
+        cfg["recent_chat_messages"] = recent[:30]
+        await save_config(cfg)
+
+    # Auto-react or short human reply ONLY when someone replies to our bot's tracked post/reply
     reply_to = msg.get("reply_to_message") or {}
     replied_id = str(reply_to.get("message_id") or "")
     if cid and mid and replied_id:
@@ -532,7 +594,6 @@ async def api_telegram_webhook(request: Request) -> dict[str, Any]:
                         f"https://api.telegram.org/bot{token}/sendMessage",
                         json={"chat_id": cid, "text": reply_txt, "reply_to_message_id": mid},
                     )
-                    # Track bot's own reply message_id too so follow-up replies are handled the same way
                     if r_sent.status_code == 200:
                         new_mid = (r_sent.json().get("result") or {}).get("message_id")
                         if new_mid:

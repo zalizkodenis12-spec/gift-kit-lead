@@ -87,7 +87,7 @@
             <div class="logo">GK</div>
             <div>
               <div class="title">GiftKit · Панель постів</div>
-              <div class="sub">Офіційний Bot API (@GiftKit_app)</div>
+              <div class="sub">Офіційний Bot API (@GiftKit_bot)</div>
             </div>
           </div>
           <button id="logoutBtn" class="btn btn-ghost" style="height:34px;padding:0 12px;">Вийти</button>
@@ -146,7 +146,7 @@
         <section class="card" style="display:flex;flex-direction:column;gap:10px;">
           <div>
             <div class="title">Ваші канали та чати</div>
-            <div class="sub">Додайте @GiftKit_app у свій канал/чат із правом публікації та відмітьте галочками</div>
+            <div class="sub">Додайте @GiftKit_bot у свій канал/чат із правом публікації та відмітьте галочками</div>
           </div>
           <button id="toggleChatsDrawerBtn" class="btn btn-primary" style="width:100%;">
             Обрати чати (<span id="selectedCount">0</span>/<span id="totalChatsCount">0</span>)
@@ -252,7 +252,7 @@
           <div id="subChatMsgsView" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
             <section class="card" style="display:flex;flex-direction:column;gap:8px;">
               <div class="title">Повідомлення у ваших чатах</div>
-              <div class="sub">Повідомлення людей із чатів, де доданий @GiftKit_app — можна відповісти реплаєм і бот автоматично реагуватиме на подальші відповіді</div>
+              <div class="sub">Повідомлення людей із чатів, де доданий @GiftKit_bot — можна відповісти реплаєм і бот автоматично реагуватиме на подальші відповіді</div>
               <button id="refreshChatMsgsBtn" class="btn btn-primary" style="width:100%;">Оновити повідомлення</button>
             </section>
             <div id="chatMsgCards" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -593,7 +593,7 @@
         const box = $('chatMsgCards');
         box.innerHTML = '';
         if (items.length === 0) {
-          box.innerHTML = '<div class="card sub" style="text-align:center;">Поки немає нових повідомлень із чатів, де доданий @GiftKit_app</div>';
+          box.innerHTML = '<div class="card sub" style="text-align:center;">Поки немає нових повідомлень із чатів, де доданий @GiftKit_bot</div>';
           return;
         }
         items.forEach((m) => {
